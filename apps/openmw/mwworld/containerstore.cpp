@@ -1045,21 +1045,29 @@ int MWWorld::ContainerStore::subtractItems(int count1, int count2)
 
 void MWWorld::ContainerStore::writeState(ESM::InventoryState& state) const
 {
+    const auto forEachList = [&](auto&& f) {
+        f(mLists.mPotions, false);
+        f(mLists.mAppas, false);
+        f(mLists.mArmors, true);
+        f(mLists.mBooks, true); // not equipable as such, but for selectedEnchantItem
+        f(mLists.mClothes, true);
+        f(mLists.mIngreds, false);
+        f(mLists.mLockpicks, true);
+        f(mLists.mMiscItems, false);
+        f(mLists.mProbes, true);
+        f(mLists.mRepairs, false);
+        f(mLists.mWeapons, true);
+        f(mLists.mLights, true);
+    };
+
     state.mItems.clear();
 
+    size_t count = 0;
+    forEachList([&](const auto& list, bool /*equipable*/) { count += list.mList.size(); });
+    state.mItems.reserve(count);
+
     size_t index = 0;
-    storeStates(mLists.mPotions, state, index);
-    storeStates(mLists.mAppas, state, index);
-    storeStates(mLists.mArmors, state, index, true);
-    storeStates(mLists.mBooks, state, index, true); // not equipable as such, but for selectedEnchantItem
-    storeStates(mLists.mClothes, state, index, true);
-    storeStates(mLists.mIngreds, state, index);
-    storeStates(mLists.mLockpicks, state, index, true);
-    storeStates(mLists.mMiscItems, state, index);
-    storeStates(mLists.mProbes, state, index, true);
-    storeStates(mLists.mRepairs, state, index);
-    storeStates(mLists.mWeapons, state, index, true);
-    storeStates(mLists.mLights, state, index, true);
+    forEachList([&](const auto& list, bool equipable) { storeStates(list, state, index, equipable); });
 }
 
 void MWWorld::ContainerStore::readState(const ESM::InventoryState& inventory)

@@ -43,6 +43,14 @@ namespace ESM
         // Is there any class-specific state following the ObjectState
         bool mHasCustomState = true;
 
+        ObjectState() = default;
+        ObjectState(const ObjectState&) = default;
+        ObjectState(ObjectState&&) = default;
+        virtual ~ObjectState();
+
+        ObjectState& operator=(const ObjectState&) = default;
+        ObjectState& operator=(ObjectState&&) = default;
+
         /// @note Does not load the CellRef ID, it should already be loaded before calling this method
         virtual void load(ESMReader& esm);
 
@@ -50,8 +58,6 @@ namespace ESM
 
         /// Initialize to default state
         virtual void blank();
-
-        virtual ~ObjectState();
 
         virtual const NpcState& asNpcState() const;
         virtual NpcState& asNpcState();
