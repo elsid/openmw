@@ -430,7 +430,7 @@ void MWMechanics::NpcStats::writeState(ESM::NpcStats& state) const
     state.mCrimeDispositionModifier = mCrimeDispositionModifier;
 
     for (const auto& [id, value] : mSkills)
-        value.writeState(state.mSkills[id]);
+        value.writeState(state.mSkills.try_emplace(state.mSkills.end(), id)->second);
 
     state.mIsWerewolf = mIsWerewolf;
 

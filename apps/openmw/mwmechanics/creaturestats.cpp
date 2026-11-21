@@ -506,7 +506,7 @@ namespace MWMechanics
     void CreatureStats::writeState(ESM::CreatureStats& state) const
     {
         for (const auto& [attribute, value] : mAttributes)
-            value.writeState(state.mAttributes[attribute]);
+            value.writeState(state.mAttributes.try_emplace(state.mAttributes.end(), attribute)->second);
 
         for (size_t i = 0; i < state.mDynamic.size(); ++i)
             mDynamic[i].writeState(state.mDynamic[i]);
