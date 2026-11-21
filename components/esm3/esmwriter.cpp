@@ -330,6 +330,31 @@ namespace ESM
             mBuffer.insert(mBuffer.end(), data, data + size);
     }
 
+    char* ESMWriter::appendSubRecord(NAME name, std::size_t size)
+    {
+        if (mRecords.empty())
+            return nullptr;
+        const uint32_t size32 = static_cast<uint32_t>(size);
+        const std::size_t offset = mBuffer.size();
+        mBuffer.resize(offset + NAME::sCapacity + sizeof(size32) + size);
+        char* const out = mBuffer.data() + offset;
+        std::memcpy(out, name.mData, NAME::sCapacity);
+        std::memcpy(out + NAME::sCapacity, &size32, sizeof(size32));
+        return out + NAME::sCapacity + sizeof(size32);
+    }
+
+    void ESMWriter::writeSubRecord(NAME name, const char* data, std::size_t size)
+    {
+        if (char* const out = appendSubRecord(name, size))
+        {
+            std::memcpy(out, data, size);
+            return;
+        }
+        startSubRecord(name);
+        write(data, size);
+        endRecord(name);
+    }
+
     void ESMWriter::writeFormId(const FormId& formId, bool wide, NAME tag)
     {
         if (wide)

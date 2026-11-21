@@ -109,17 +109,14 @@ namespace ESM
         template <typename T>
         void writeHNT(NAME name, const T& data)
         {
-            startSubRecord(name);
-            writeT(data);
-            endRecord(name);
+            static_assert(!std::is_pointer_v<T>);
+            writeSubRecord(name, reinterpret_cast<const char*>(&data), sizeof(T));
         }
 
         template <typename T, std::size_t size>
         void writeHNT(NAME name, const T (&data)[size])
         {
-            startSubRecord(name);
-            writeT(data);
-            endRecord(name);
+            writeSubRecord(name, reinterpret_cast<const char*>(data), size * sizeof(T));
         }
 
         void writeNamedComposite(NAME name, const auto& value)
@@ -150,9 +147,8 @@ namespace ESM
         template <typename T>
         void writeHNT(NAME name, const T& data, std::size_t size)
         {
-            startSubRecord(name);
-            writeT(data, size);
-            endRecord(name);
+            static_assert(!std::is_pointer_v<T>);
+            writeSubRecord(name, reinterpret_cast<const char*>(&data), size);
         }
 
         template <typename T>
@@ -195,6 +191,8 @@ namespace ESM
 
         void write(const char* data, size_t size);
 
+        void writeSubRecord(NAME name, const char* data, std::size_t size);
+
         void writeFormId(const ESM::FormId&, bool wide = false, NAME tag = "FRMR");
 
     private:
@@ -209,6 +207,8 @@ namespace ESM
         Header mHeader;
 
         void writeRefId(RefId value);
+
+        char* appendSubRecord(NAME name, std::size_t size);
     };
 }
 

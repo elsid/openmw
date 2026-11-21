@@ -6,6 +6,8 @@
 #include <algorithm>
 #include <memory>
 #include <random>
+#include <sstream>
+#include <tuple>
 
 namespace ESM
 {
@@ -83,5 +85,65 @@ namespace ESM
         };
 
         INSTANTIATE_TEST_SUITE_P(RefIds, Esm3EsmWriterRefIdSizeTest, ValuesIn(refIdSizes));
+
+        template <class F>
+        std::string writeWith(F&& f, bool inRecord)
+        {
+            std::ostringstream stream;
+            ESMWriter writer;
+            writer.setFormatVersion(CurrentSaveGameFormatVersion);
+            writer.save(stream);
+            if (inRecord)
+                writer.startRecord("TEST");
+            f(writer);
+            if (inRecord)
+                writer.endRecord("TEST");
+            return stream.str();
+        }
+
+        struct Esm3EsmWriterSubRecordTest : TestWithParam<bool>
+        {
+        };
+
+        TEST_P(Esm3EsmWriterSubRecordTest, writeHNTShouldWriteSameAsOpenedSubRecord)
+        {
+            const std::uint32_t value = 0x01020304;
+            const std::string expected = writeWith(
+                [&](ESMWriter& writer) {
+                    writer.startSubRecord("DATA");
+                    writer.writeT(value);
+                    writer.endRecord("DATA");
+                },
+                GetParam());
+            EXPECT_EQ(writeWith([&](ESMWriter& writer) { writer.writeHNT("DATA", value); }, GetParam()), expected);
+        }
+
+        TEST_P(Esm3EsmWriterSubRecordTest, writeHNTWithArrayShouldWriteSameAsOpenedSubRecord)
+        {
+            const float values[3] = { 1, 2, 3 };
+            const std::string expected = writeWith(
+                [&](ESMWriter& writer) {
+                    writer.startSubRecord("DATA");
+                    writer.writeT(values);
+                    writer.endRecord("DATA");
+                },
+                GetParam());
+            EXPECT_EQ(writeWith([&](ESMWriter& writer) { writer.writeHNT("DATA", values); }, GetParam()), expected);
+        }
+
+        TEST_P(Esm3EsmWriterSubRecordTest, writeHNTWithSizeShouldWriteSameAsOpenedSubRecord)
+        {
+            const std::uint64_t value = 0x0102030405060708;
+            const std::string expected = writeWith(
+                [&](ESMWriter& writer) {
+                    writer.startSubRecord("DATA");
+                    writer.writeT(value, 4);
+                    writer.endRecord("DATA");
+                },
+                GetParam());
+            EXPECT_EQ(writeWith([&](ESMWriter& writer) { writer.writeHNT("DATA", value, 4); }, GetParam()), expected);
+        }
+
+        INSTANTIATE_TEST_SUITE_P(InRecordOrNot, Esm3EsmWriterSubRecordTest, Values(true, false));
     }
 }
