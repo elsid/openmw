@@ -109,7 +109,8 @@ namespace MWWorld
 
         ConstPtr ptr(this);
 
-        mData.write(state, mClass->getScript(ptr));
+        // Only initialised locals are written; the script id comes from the base record, a lookup per reference.
+        mData.write(state, mData.getLocals().isInitialised() ? mClass->getScript(ptr) : ESM::RefId());
         MWBase::Environment::get().getLuaManager()->saveLocalScripts(
             Ptr(const_cast<LiveCellRefBase*>(this)), state.mLuaScripts);
 

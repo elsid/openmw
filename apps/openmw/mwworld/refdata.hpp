@@ -116,6 +116,7 @@ namespace MWWorld
         bool isDeletedByContentFile() const;
 
         MWScript::Locals& getLocals();
+        const MWScript::Locals& getLocals() const { return mLocals; }
 
         /// Whether automatic execution of this object's local MWScript is enabled.
         bool isLocalScriptEnabled() const;

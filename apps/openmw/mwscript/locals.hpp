@@ -33,6 +33,8 @@ namespace MWScript
 
         const ESM::RefId& getScriptId() const { return mScriptId; }
 
+        bool isInitialised() const { return mInitialised; }
+
         /// Are there any locals?
         ///
         /// \note Will return false, if locals have not been configured yet.
