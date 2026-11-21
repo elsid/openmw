@@ -1,0 +1,48 @@
+# Fork only: describes the storage GitHub hosted runners write to and how long writing a save-sized file takes there.
+# push.yml is removed on this branch, so nothing else runs.
+
+name: Storage probe
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  Linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [ubuntu-24.04, ubuntu-22.04]
+    runs-on: ${{ matrix.image }}
+    steps:
+    - uses: actions/checkout@v6
+    - name: Install click
+      run: sudo apt-get install -y python3-click
+    - name: Run storage probe
+      run: CI/run_storage_probe.sh
+    - name: Store results
+      if: always()
+      uses: actions/upload-artifact@v6
+      with:
+        name: storage-probe-${{ matrix.image }}
+        path: storage_probe_output/
+
+  Windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [windows-2025, windows-2022]
+    runs-on: ${{ matrix.image }}
+    steps:
+    - uses: actions/checkout@v6
+    - name: Install click
+      run: python -m pip install click
+    - name: Run storage probe
+      shell: pwsh
+      run: .\CI\Run-StorageProbe.ps1 -Workspace $env:GITHUB_WORKSPACE
+    - name: Store results
+      if: always()
+      uses: actions/upload-artifact@v6
+      with:
+        name: storage-probe-${{ matrix.image }}
+        path: storage_probe_output/
