@@ -16,58 +16,75 @@ namespace ESM
 {
     namespace
     {
-        template <bool sizedString>
-        struct WriteRefId
+        template <class T>
+        char* put(char* out, const T& value)
         {
-            ESMWriter& mWriter;
+            std::memcpy(out, &value, sizeof(T));
+            return out + sizeof(T);
+        }
 
-            explicit WriteRefId(ESMWriter& writer)
-                : mWriter(writer)
-            {
-            }
+        // The bytes WriteRefId writes for a RefId, computed first so that they are appended at once.
+        template <bool sizedString>
+        struct RefIdSize
+        {
+            std::size_t operator()(EmptyRefId /*v*/) const { return sizeof(RefIdType); }
 
-            void operator()(EmptyRefId /*v*/) const { mWriter.writeT(RefIdType::Empty); }
-
-            void operator()(StringRefId v) const
+            std::size_t operator()(StringRefId v) const
             {
                 constexpr StringSizeType maxSize = std::numeric_limits<StringSizeType>::max();
                 if (v.getValue().size() > maxSize)
                     throw std::runtime_error("RefId string size is too long: \"" + v.getValue().substr(0, 64)
                         + "<...>\" (" + std::to_string(v.getValue().size()) + " > " + std::to_string(maxSize) + ")");
+                return sizeof(RefIdType) + (sizedString ? sizeof(StringSizeType) : 0) + v.getValue().size();
+            }
+
+            std::size_t operator()(FormId /*v*/) const { return sizeof(RefIdType) + sizeof(FormId); }
+
+            std::size_t operator()(GeneratedRefId v) const { return sizeof(RefIdType) + sizeof(v.getValue()); }
+
+            std::size_t operator()(IndexRefId v) const
+            {
+                return sizeof(RefIdType) + sizeof(v.getRecordType()) + sizeof(v.getValue());
+            }
+
+            std::size_t operator()(ESM3ExteriorCellRefId v) const
+            {
+                return sizeof(RefIdType) + sizeof(v.getX()) + sizeof(v.getY());
+            }
+        };
+
+        template <bool sizedString>
+        struct WriteRefId
+        {
+            char* mOut;
+
+            void operator()(EmptyRefId /*v*/) const { put(mOut, RefIdType::Empty); }
+
+            void operator()(StringRefId v) const
+            {
+                char* out = mOut;
                 if constexpr (sizedString)
                 {
-                    mWriter.writeT(RefIdType::SizedString);
-                    mWriter.writeT(static_cast<StringSizeType>(v.getValue().size()));
+                    out = put(out, RefIdType::SizedString);
+                    out = put(out, static_cast<StringSizeType>(v.getValue().size()));
                 }
                 else
-                    mWriter.writeT(RefIdType::UnsizedString);
-                mWriter.write(v.getValue().data(), v.getValue().size());
+                    out = put(out, RefIdType::UnsizedString);
+                std::memcpy(out, v.getValue().data(), v.getValue().size());
             }
 
-            void operator()(FormId v) const
-            {
-                mWriter.writeT(RefIdType::FormId);
-                mWriter.writeT(v);
-            }
+            void operator()(FormId v) const { put(put(mOut, RefIdType::FormId), v); }
 
-            void operator()(GeneratedRefId v) const
-            {
-                mWriter.writeT(RefIdType::Generated);
-                mWriter.writeT(v.getValue());
-            }
+            void operator()(GeneratedRefId v) const { put(put(mOut, RefIdType::Generated), v.getValue()); }
 
             void operator()(IndexRefId v) const
             {
-                mWriter.writeT(RefIdType::Index);
-                mWriter.writeT(v.getRecordType());
-                mWriter.writeT(v.getValue());
+                put(put(put(mOut, RefIdType::Index), v.getRecordType()), v.getValue());
             }
 
             void operator()(ESM3ExteriorCellRefId v) const
             {
-                mWriter.writeT(RefIdType::ESM3ExteriorCell);
-                mWriter.writeT(v.getX());
-                mWriter.writeT(v.getY());
+                put(put(put(mOut, RefIdType::ESM3ExteriorCell), v.getX()), v.getY());
             }
         };
     }
@@ -225,6 +242,15 @@ namespace ESM
 
     void ESMWriter::writeHNRefId(NAME name, RefId value)
     {
+        if (mHeader.mFormatVersion > MaxStringRefIdFormatVersion)
+        {
+            const std::size_t size = visit(RefIdSize<false>(), value);
+            if (char* const out = appendSubRecord(name, size))
+            {
+                visit(WriteRefId<false>{ out }, value);
+                return;
+            }
+        }
         startSubRecord(name);
         writeHRefId(value);
         endRecord(name);
@@ -295,7 +321,7 @@ namespace ESM
     {
         if (mHeader.mFormatVersion <= MaxStringRefIdFormatVersion)
             return writeMaybeFixedSizeString(value.getRefIdString(), size);
-        visit(WriteRefId<true>(*this), value);
+        writeRefId<true>(value);
     }
 
     void ESMWriter::writeHRefId(RefId value)
@@ -312,9 +338,20 @@ namespace ESM
         writeRefId(value);
     }
 
+    template <bool sizedString>
     void ESMWriter::writeRefId(RefId value)
     {
-        visit(WriteRefId<false>(*this), value);
+        const std::size_t size = visit(RefIdSize<sizedString>(), value);
+        if (!mRecords.empty())
+        {
+            const std::size_t offset = mBuffer.size();
+            mBuffer.resize(offset + size);
+            visit(WriteRefId<sizedString>{ mBuffer.data() + offset }, value);
+            return;
+        }
+        std::vector<char> bytes(size);
+        visit(WriteRefId<sizedString>{ bytes.data() }, value);
+        write(bytes.data(), size);
     }
 
     void ESMWriter::writeName(NAME name)

@@ -206,6 +206,7 @@ namespace ESM
 
         Header mHeader;
 
+        template <bool sizedString = false>
         void writeRefId(RefId value);
 
         char* appendSubRecord(NAME name, std::size_t size);

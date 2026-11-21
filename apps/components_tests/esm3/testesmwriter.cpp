@@ -145,5 +145,37 @@ namespace ESM
         }
 
         INSTANTIATE_TEST_SUITE_P(InRecordOrNot, Esm3EsmWriterSubRecordTest, Values(true, false));
+
+        struct Esm3EsmWriterRefIdSubRecordTest : TestWithParam<std::tuple<RefId, bool>>
+        {
+        };
+
+        TEST_P(Esm3EsmWriterRefIdSubRecordTest, writeHNRefIdShouldWriteSameAsOpenedSubRecord)
+        {
+            const auto [refId, inRecord] = GetParam();
+            const std::string expected = writeWith(
+                [&](ESMWriter& writer) {
+                    writer.startSubRecord("NAME");
+                    writer.writeHRefId(refId);
+                    writer.endRecord("NAME");
+                },
+                inRecord);
+            EXPECT_EQ(writeWith([&](ESMWriter& writer) { writer.writeHNRefId("NAME", refId); }, inRecord), expected);
+        }
+
+        TEST_P(Esm3EsmWriterRefIdSubRecordTest, writeMaybeFixedSizeRefIdShouldWriteSizedStringWithSize)
+        {
+            const auto [refId, inRecord] = GetParam();
+            const std::string written
+                = writeWith([&](ESMWriter& writer) { writer.writeMaybeFixedSizeRefId(refId, 32); }, inRecord);
+            const std::string unsized = writeWith([&](ESMWriter& writer) { writer.writeHRefId(refId); }, inRecord);
+            const std::size_t extra = refId.is<StringRefId>() ? sizeof(StringSizeType) : 0;
+            EXPECT_EQ(written.size(), unsized.size() + extra);
+        }
+
+        INSTANTIATE_TEST_SUITE_P(RefIds, Esm3EsmWriterRefIdSubRecordTest,
+            Combine(Values(RefId(), RefId::stringRefId("Some id"), RefId::formIdRefId({ 0x1f, 0 }),
+                        RefId::generated(0x1f), RefId::index(REC_INGR, 0x1f), RefId::esm3ExteriorCell(-42, 42)),
+                Values(true, false)));
     }
 }
