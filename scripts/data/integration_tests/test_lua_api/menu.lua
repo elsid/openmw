@@ -82,6 +82,33 @@ testing.registerMenuTest('named cursors', function()
     coroutine.yield()
 end)
 
+local function waitFrames(count)
+    for _ = 1, count do
+        coroutine.yield()
+    end
+end
+
+local function findSlots(dir, description)
+    local slots = {}
+    for slot, save in pairs(menu.getSaves(dir)) do
+        if save.description == description then
+            table.insert(slots, slot)
+        end
+    end
+    return slots
+end
+
+local function findSlot(dir, description)
+    return findSlots(dir, description)[1]
+end
+
+-- The dialog of a failed save would stay for the next test. A load closes it.
+local function closeSaveFailureDialog(dir, slot)
+    waitFrames(5)
+    menu.loadGame(dir, slot)
+    waitFrames(2)
+end
+
 testing.setSetupGlobalTest(function()
     menu.newGame({bypass = true})
     coroutine.yield()
@@ -136,6 +163,21 @@ testing.registerMenuTest('load while teleporting', function()
     coroutine.yield()
 
     menu.deleteGame(' - 1', 'load_while_teleporting.omwsave')
+end)
+
+testing.registerMenuTest('a save with a name too long for a file should not be listed', function()
+    menu.newGame({ bypass = true })
+    coroutine.yield()
+    menu.saveGame('save before a too long name')
+    local dir = menu.getCurrentSaveDir()
+    local firstSlot = findSlot(dir, 'save before a too long name')
+    local description = string.rep('a', 300)
+    menu.saveGame(description)
+    coroutine.yield()
+    local slot = findSlot(dir, description)
+    closeSaveFailureDialog(dir, firstSlot)
+    menu.deleteGame(dir, firstSlot)
+    testing.expectEqual(slot, nil)
 end)
 
 return {
