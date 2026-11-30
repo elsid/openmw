@@ -12,10 +12,25 @@
 namespace SceneUtil
 {
 
+    enum class WorkItemPriority
+    {
+        // The item is added to the back of the queue
+        Normal,
+        // The item is added to the front of the queue
+        High,
+    };
+
     class WorkItem
     {
     public:
+        explicit WorkItem(WorkItemPriority priority = WorkItemPriority::Normal)
+            : mPriority(priority)
+        {
+        }
+
         virtual ~WorkItem() = default;
+
+        WorkItemPriority getPriority() const { return mPriority; }
 
         /// Override in a derived WorkItem to perform actual work.
         virtual void doWork() {}
@@ -32,6 +47,7 @@ namespace SceneUtil
         virtual void abort() {}
 
     private:
+        const WorkItemPriority mPriority;
         std::atomic_bool mDone{ false };
         std::mutex mMutex;
         std::condition_variable mCondition;
@@ -52,10 +68,9 @@ namespace SceneUtil
 
         void stop();
 
-        /// Add a new work item to the back of the queue.
+        /// Add a new work item to the queue, to the front or the back depending on its priority.
         /// @par The work item's waitTillDone() method may be used by the caller to wait until the work is complete.
-        /// @param front If true, add item to the front of the queue. If false (default), add to the back.
-        void addWorkItem(std::shared_ptr<WorkItem> item, bool front = false);
+        void addWorkItem(std::shared_ptr<WorkItem> item);
 
         /// Get the next work item from the front of the queue. If the queue is empty, waits until a new item is added.
         /// If the workqueue is in the process of being destroyed, may return nullptr.

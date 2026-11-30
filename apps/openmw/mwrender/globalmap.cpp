@@ -238,7 +238,8 @@ namespace MWRender
         std::vector<char> mImageData;
 
         explicit WritePng(osg::ref_ptr<const osg::Image> overlayImage)
-            : mOverlayImage(std::move(overlayImage))
+            : SceneUtil::WorkItem(SceneUtil::WorkItemPriority::High)
+            , mOverlayImage(std::move(overlayImage))
         {
         }
 
@@ -664,6 +665,6 @@ namespace MWRender
             return;
         // Use deep copy to avoid any sychronization
         mWritePng = std::make_shared<WritePng>(new osg::Image(*mOverlayImage, osg::CopyOp::DEEP_COPY_ALL));
-        mWorkQueue->addWorkItem(mWritePng, /*front=*/true);
+        mWorkQueue->addWorkItem(mWritePng);
     }
 }

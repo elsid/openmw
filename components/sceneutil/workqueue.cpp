@@ -67,7 +67,7 @@ namespace SceneUtil
         mThreads.clear();
     }
 
-    void WorkQueue::addWorkItem(std::shared_ptr<WorkItem> item, bool front)
+    void WorkQueue::addWorkItem(std::shared_ptr<WorkItem> item)
     {
         if (item->isDone())
         {
@@ -76,7 +76,7 @@ namespace SceneUtil
         }
 
         std::unique_lock<std::mutex> lock(mMutex);
-        if (front)
+        if (item->getPriority() == WorkItemPriority::High)
             mQueue.push_front(std::move(item));
         else
             mQueue.push_back(std::move(item));

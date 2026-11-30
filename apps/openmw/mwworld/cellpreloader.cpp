@@ -208,7 +208,8 @@ namespace MWWorld
     {
     public:
         UpdateCacheItem(Resource::ResourceSystem* resourceSystem, double referenceTime)
-            : mReferenceTime(referenceTime)
+            : SceneUtil::WorkItem(SceneUtil::WorkItemPriority::High)
+            , mReferenceTime(referenceTime)
             , mResourceSystem(resourceSystem)
         {
         }
@@ -345,7 +346,7 @@ namespace MWWorld
             // the resource cache is cleared from the worker thread so that we're not holding up the main thread with
             // delete operations
             mUpdateCacheItem = std::make_shared<UpdateCacheItem>(mResourceSystem, timestamp);
-            mWorkQueue->addWorkItem(mUpdateCacheItem, true);
+            mWorkQueue->addWorkItem(mUpdateCacheItem);
             mLastResourceCacheUpdate = timestamp;
         }
 
