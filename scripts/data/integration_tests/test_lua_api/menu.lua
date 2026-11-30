@@ -1,3 +1,4 @@
+local core = require('openmw.core')
 local testing = require('testing_util')
 local matchers = require('matchers')
 local menu = require('openmw.menu')
@@ -88,6 +89,13 @@ local function waitFrames(count)
     end
 end
 
+local function waitUntil(condition, seconds)
+    local deadline = core.getRealTime() + seconds
+    while not condition() and core.getRealTime() < deadline do
+        coroutine.yield()
+    end
+end
+
 local function findSlots(dir, description)
     local slots = {}
     for slot, save in pairs(menu.getSaves(dir)) do
@@ -107,6 +115,11 @@ local function closeSaveFailureDialog(dir, slot)
     waitFrames(5)
     menu.loadGame(dir, slot)
     waitFrames(2)
+end
+
+-- An async save is listed once its file is written, after menu.saveGame returns
+local function waitUntilListed(dir, description)
+    waitUntil(function() return findSlot(dir, description) ~= nil end, 10)
 end
 
 testing.setSetupGlobalTest(function()
@@ -163,6 +176,97 @@ testing.registerMenuTest('load while teleporting', function()
     coroutine.yield()
 
     menu.deleteGame(' - 1', 'load_while_teleporting.omwsave')
+end)
+
+testing.registerMenuTest('a save should be listed when saveGame returns', function()
+    menu.newGame({ bypass = true })
+    coroutine.yield()
+    menu.saveGame('sync save')
+    local dir = menu.getCurrentSaveDir()
+    local slot = findSlot(dir, 'sync save')
+    if slot ~= nil then
+        menu.deleteGame(dir, slot)
+    end
+    testing.expectNotEqual(slot, nil)
+end)
+
+testing.registerMenuTest('an async save should not be listed before it is written', function()
+    menu.newGame({ bypass = true })
+    coroutine.yield()
+    menu.saveGame('new save being written', nil, { mode = menu.SAVE_MODE.Async })
+    local dir = menu.getCurrentSaveDir()
+    local slot = findSlot(dir, 'new save being written')
+    waitUntilListed(dir, 'new save being written')
+    menu.deleteGame(dir, findSlot(dir, 'new save being written'))
+    testing.expectEqual(slot, nil)
+end)
+
+testing.registerMenuTest('two async saves with the same description should be listed as two saves', function()
+    menu.newGame({ bypass = true })
+    coroutine.yield()
+    menu.saveGame('same description', nil, { mode = menu.SAVE_MODE.Async })
+    menu.saveGame('same description', nil, { mode = menu.SAVE_MODE.Async })
+    local dir = menu.getCurrentSaveDir()
+    waitUntil(function() return #findSlots(dir, 'same description') == 2 end, 10)
+    local slots = findSlots(dir, 'same description')
+    for _, slot in ipairs(slots) do
+        menu.deleteGame(dir, slot)
+    end
+    testing.expectEqual(#slots, 2)
+end)
+
+testing.registerMenuTest('an async save made with the main menu open should be listed', function()
+    menu.newGame({ bypass = true })
+    coroutine.yield()
+    ui._setUiModeStack({ 'MainMenu' })
+    waitFrames(3)
+    menu.saveGame('main menu save', nil, { mode = menu.SAVE_MODE.Async })
+    local dir = menu.getCurrentSaveDir()
+    waitUntilListed(dir, 'main menu save')
+    local slot = findSlot(dir, 'main menu save')
+    ui._setUiModeStack({})
+    if slot ~= nil then
+        menu.deleteGame(dir, slot)
+    end
+    testing.expectNotEqual(slot, nil)
+end)
+
+testing.registerMenuTest('two async saves in the same frame should both be listed', function()
+    menu.newGame({ bypass = true })
+    coroutine.yield()
+    menu.saveGame('first save in the frame', nil, { mode = menu.SAVE_MODE.Async })
+    menu.saveGame('second save in the frame', nil, { mode = menu.SAVE_MODE.Async })
+    local dir = menu.getCurrentSaveDir()
+    waitUntilListed(dir, 'first save in the frame')
+    waitUntilListed(dir, 'second save in the frame')
+    local firstSlot = findSlot(dir, 'first save in the frame')
+    local secondSlot = findSlot(dir, 'second save in the frame')
+    if firstSlot ~= nil then
+        menu.deleteGame(dir, firstSlot)
+    end
+    if secondSlot ~= nil then
+        menu.deleteGame(dir, secondSlot)
+    end
+    testing.expectNotEqual(firstSlot, nil, 'first save')
+    testing.expectNotEqual(secondSlot, nil, 'second save')
+end)
+
+testing.registerMenuTest('loading a slot right after an async save to it should load the save', function()
+    menu.newGame({ bypass = true })
+    coroutine.yield()
+    menu.saveGame('first state')
+    local dir = menu.getCurrentSaveDir()
+    local slot = findSlot(dir, 'first state')
+    waitFrames(30)
+    local secondStateTime = core.getGameTime()
+    menu.saveGame('second state', slot, { mode = menu.SAVE_MODE.Async })
+    menu.loadGame(dir, slot)
+    waitFrames(2)
+    local loadedTime = core.getGameTime()
+    local description = menu.getSaves(dir)[slot].description
+    menu.deleteGame(dir, slot)
+    testing.expectGreaterOrEqual(loadedTime, secondStateTime, 'game time after the load')
+    testing.expectEqual(description, 'second state')
 end)
 
 testing.registerMenuTest('a save with a name too long for a file should not be listed', function()

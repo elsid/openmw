@@ -2,6 +2,7 @@
 #define GAME_STATE_CHARACTER_H
 
 #include <filesystem>
+#include <span>
 #include <string_view>
 
 #include <components/esm3/savedgame.hpp>
@@ -28,15 +29,17 @@ namespace MWState
 
         void addSlot(const std::filesystem::path& path, const std::string& game);
 
-        void addSlot(const ESM::SavedGame& profile);
-
     public:
         Character(const std::filesystem::path& saves, const std::string& game);
 
         void cleanup();
         ///< Delete the directory we used, if it is empty
 
-        const Slot* createSlot(const ESM::SavedGame& profile);
+        // A file for a new slot of the description that does not exist yet and is none of the taken ones
+        std::filesystem::path makeSlotPath(
+            std::string_view description, std::span<const std::filesystem::path> takenPaths) const;
+
+        const Slot* createSlot(const std::filesystem::path& path, const ESM::SavedGame& profile);
         ///< Create new slot.
         ///
         /// \attention The ownership of the slot is not transferred.

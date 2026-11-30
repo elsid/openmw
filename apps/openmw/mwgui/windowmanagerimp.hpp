@@ -168,6 +168,7 @@ namespace MWGui
         bool isConsoleMode() const override;
         bool isPostProcessorHudVisible() const override;
         bool isSettingsWindowVisible() const override;
+        bool isSaveGameDialogVisible() const override;
         bool isInteractiveMessageBoxActive() const override;
 
         void toggleVisible(GuiWindow wnd) override;
@@ -341,6 +342,7 @@ namespace MWGui
         void clear() override;
 
         void write(ESM::ESMWriter& writer, Loading::Listener& progress) override;
+        MWBase::GlobalMapSnapshot makeGlobalMapSnapshot() override;
         void readRecord(ESM::ESMReader& reader, uint32_t type) override;
         size_t countSavedGameRecords() const override;
 
@@ -400,8 +402,6 @@ namespace MWGui
         void onDeleteCustomData(const MWWorld::Ptr& ptr) override;
         void forceLootMode(const MWWorld::Ptr& ptr) override;
 
-        void asyncPrepareSaveMap() override;
-
         void copyNextFrameToLoadingScreen() override;
 
         WindowBase* getActiveControllerWindow() override;
@@ -456,6 +456,7 @@ namespace MWGui
 
         HUD* mHud;
         MapWindow* mMap;
+        MainMenu* mMainMenu = nullptr;
         std::unique_ptr<MWRender::LocalMap> mLocalMapRender;
         std::unique_ptr<ToolTips> mToolTips;
         StatsWindow* mStatsWindow;

@@ -47,10 +47,26 @@
 -- @return #string
 
 ---
+-- @type SAVE_MODE
+-- @field [parent=#SAVE_MODE] Sync The save is written and listed by @{#menu.getSaves} when @{#menu.saveGame} returns
+-- @field [parent=#SAVE_MODE] Async The save is written in the background and listed by @{#menu.getSaves} once it is
+-- written. A load waits until it is written.
+
+---
+-- All possible save modes of @{#menu.saveGame}
+-- @field [parent=#menu] #SAVE_MODE SAVE_MODE
+
+---
+-- A table of parameters for @{#menu.saveGame}
+-- @type SaveGameOptions
+-- @field #SAVE_MODE mode How the save is written (default: SAVE_MODE.Sync)
+
+---
 -- Save the game
 -- @function [parent=#menu] saveGame
 -- @param #string description human readable description of the save
 -- @param #string slotName name of the save slot
+-- @param #SaveGameOptions options An optional table with additional optional arguments
 
 ---
 -- @type SaveInfo

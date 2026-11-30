@@ -26,6 +26,9 @@ file(GLOB UNITTEST_SRC_FILES
 
     mwsound/testheadcache.cpp
     mwsound/testwarmqueue.cpp
+
+    mwstate/testquicksavemanager.cpp
+    mwstate/testsavefilewriter.cpp
 )
 
 if (MSVC)

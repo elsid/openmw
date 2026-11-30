@@ -1346,16 +1346,11 @@ namespace MWGui
         mGlobalMapMarkersByName.clear();
     }
 
-    void MapWindow::write(ESM::ESMWriter& writer, Loading::Listener& progress)
+    MWBase::GlobalMapSnapshot MapWindow::makeGlobalMapSnapshot()
     {
-        ESM::GlobalMap map;
-        mGlobalMapRender->write(map);
-
-        map.mMarkers = mMarkers;
-
-        writer.startRecord(ESM::REC_GMAP);
-        map.save(writer);
-        writer.endRecord(ESM::REC_GMAP);
+        MWBase::GlobalMapSnapshot snapshot = mGlobalMapRender->makeSnapshot();
+        snapshot.mRecord.mMarkers = mMarkers;
+        return snapshot;
     }
 
     void MapWindow::readRecord(ESM::ESMReader& reader, uint32_t type)
@@ -1400,11 +1395,6 @@ namespace MWGui
         marker->eventMouseButtonPressed += MyGUI::newDelegate(this, &MapWindow::onDragStart);
         if (Settings::map().mAllowZooming)
             marker->eventMouseWheel += MyGUI::newDelegate(this, &MapWindow::onMapZoomed);
-    }
-
-    void MapWindow::asyncPrepareSaveMap()
-    {
-        mGlobalMapRender->asyncWritePng();
     }
 
     bool MapWindow::onControllerButtonEvent(const SDL_ControllerButtonEvent& arg)

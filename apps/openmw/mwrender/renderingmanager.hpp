@@ -25,6 +25,11 @@ namespace osg
     class PositionAttitudeTransform;
 }
 
+namespace Misc
+{
+    struct Image;
+}
+
 namespace osgUtil
 {
     class IntersectionVisitor;
@@ -175,8 +180,8 @@ namespace MWRender
         void setWaterEnabled(bool enabled);
         void setWaterHeight(float level);
 
-        /// Take a screenshot of w*h, not including the GUI, encoded as JPEG. Empty on failure.
-        std::vector<char> screenshot(int w, int h);
+        // Takes a screenshot of w*h, not including the GUI
+        Misc::Image screenshot(int w, int h);
 
         struct RayResult
         {

@@ -26,6 +26,14 @@ namespace MWBase
 
         typedef std::list<MWState::Character>::const_iterator CharacterIterator;
 
+        enum class SaveMode
+        {
+            // The save is written and listed when saveGame returns
+            Sync,
+            // The save is written in the background and listed once it is written
+            Async,
+        };
+
     private:
         StateManager(const StateManager&);
         ///< not implemented
@@ -58,7 +66,7 @@ namespace MWBase
 
         virtual void deleteGame(const MWState::Character* character, const MWState::Slot* slot) = 0;
 
-        virtual void saveGame(std::string_view description, const MWState::Slot* slot = nullptr) = 0;
+        virtual void saveGame(std::string_view description, const MWState::Slot* slot, SaveMode mode) = 0;
         ///< Write a saved game to \a slot or create a new slot if \a slot == 0.
         ///
         /// \note Slot must belong to the current character.
@@ -78,6 +86,9 @@ namespace MWBase
         /// Simple loader, loads the last saved file
         /** Used for quickload **/
         virtual void quickLoad() = 0;
+
+        // Waits until the saves written in the background are written and lists them
+        virtual void waitForPendingSaves() = 0;
 
         virtual MWState::Character* getCurrentCharacter() = 0;
         ///< @note May return null.

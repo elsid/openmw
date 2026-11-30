@@ -100,6 +100,7 @@ file(GLOB UNITTEST_SRC_FILES
     sceneutil/osgacontroller.cpp
     sceneutil/userdata.cpp
     sceneutil/testimage.cpp
+    sceneutil/testimageencoder.cpp
     sceneutil/testworkqueue.cpp
 
     bsa/testbsafile.cpp

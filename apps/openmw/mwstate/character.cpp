@@ -69,34 +69,30 @@ void MWState::Character::addSlot(const std::filesystem::path& path, const std::s
     mSlots.push_back(std::move(slot));
 }
 
-void MWState::Character::addSlot(const ESM::SavedGame& profile)
+std::filesystem::path MWState::Character::makeSlotPath(
+    std::string_view description, std::span<const std::filesystem::path> takenPaths) const
 {
-    Slot slot;
-
     std::ostringstream stream;
 
     // The profile description is user-supplied, so we need to escape the path
-    Utf8Stream description(profile.mDescription);
-    while (!description.eof())
+    Utf8Stream utf8(description);
+    while (!utf8.eof())
     {
-        auto c = description.consume();
+        auto c = utf8.consume();
         if (c <= 0x7F && std::isalnum(c)) // Ignore multibyte characters and non alphanumeric characters
             stream << static_cast<char>(c);
         else
             stream << '_';
     }
 
-    slot.mPath = mPath / std::format("{}{}", stream.str(), saveExtension);
+    std::filesystem::path path = mPath / std::format("{}{}", stream.str(), saveExtension);
 
     // Append an index if necessary to ensure a unique file
     int i = 0;
-    while (std::filesystem::exists(slot.mPath))
-        slot.mPath = mPath / std::format("{} - {}{}", stream.str(), ++i, saveExtension);
+    while (std::filesystem::exists(path) || std::ranges::find(takenPaths, path) != takenPaths.end())
+        path = mPath / std::format("{} - {}{}", stream.str(), ++i, saveExtension);
 
-    slot.mProfile = profile;
-    slot.mTimeStamp = std::filesystem::file_time_type::clock::now();
-
-    mSlots.push_back(std::move(slot));
+    return path;
 }
 
 MWState::Character::Character(const std::filesystem::path& saves, const std::string& game)
@@ -144,9 +140,13 @@ void MWState::Character::cleanup()
     }
 }
 
-const MWState::Slot* MWState::Character::createSlot(const ESM::SavedGame& profile)
+const MWState::Slot* MWState::Character::createSlot(const std::filesystem::path& path, const ESM::SavedGame& profile)
 {
-    addSlot(profile);
+    mSlots.push_back(Slot{
+        .mPath = path,
+        .mProfile = profile,
+        .mTimeStamp = std::filesystem::file_time_type::clock::now(),
+    });
 
     return &mSlots.back();
 }

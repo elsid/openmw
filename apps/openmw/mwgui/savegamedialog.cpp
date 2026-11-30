@@ -144,6 +144,9 @@ namespace MWGui
     {
         WindowModal::onOpen();
 
+        // The dialog keeps pointers to the slots, which are not changed while it is open
+        MWBase::Environment::get().getStateManager()->waitForPendingSaves();
+
         mSaveNameEdit->setCaption({});
         if (Settings::gui().mControllerMenus && mSaving)
         {
@@ -325,7 +328,8 @@ namespace MWGui
 
         if (mSaving)
         {
-            MWBase::Environment::get().getStateManager()->saveGame(mSaveNameEdit->getCaption(), mCurrentSlot);
+            MWBase::Environment::get().getStateManager()->saveGame(
+                mSaveNameEdit->getCaption(), mCurrentSlot, MWBase::StateManager::SaveMode::Sync);
         }
         else
         {

@@ -26,6 +26,11 @@ namespace ESM
     struct GlobalMap;
 }
 
+namespace MWBase
+{
+    struct GlobalMapSnapshot;
+}
+
 namespace SceneUtil
 {
     class WorkQueue;
@@ -71,7 +76,7 @@ namespace MWRender
          */
         void markForRemoval(osg::Camera* camera);
 
-        void write(ESM::GlobalMap& map);
+        MWBase::GlobalMapSnapshot makeSnapshot();
         void read(ESM::GlobalMap& map);
 
         std::unique_ptr<MyGUI::ITexture> makeBaseGuiTexture();
@@ -79,11 +84,7 @@ namespace MWRender
 
         void ensureLoaded();
 
-        void asyncWritePng();
-
     private:
-        struct WritePng;
-
         /**
          * Request rendering a 2d quad onto mOverlayTexture.
          * x, y, width and height are the destination coordinates (top-left coordinate origin)
@@ -124,7 +125,6 @@ namespace MWRender
 
         std::shared_ptr<SceneUtil::WorkQueue> mWorkQueue;
         std::shared_ptr<CreateMapWorkItem> mWorkItem;
-        std::shared_ptr<WritePng> mWritePng;
 
         int mWidth;
         int mHeight;

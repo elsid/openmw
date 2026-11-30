@@ -332,6 +332,7 @@ namespace MWGui
         mWindows.push_back(std::move(recharge));
 
         auto menu = std::make_unique<MainMenu>(w, h, mResourceSystem->getVFS(), mVersionDescription);
+        mMainMenu = menu.get();
         mGuiModeStates[GM_MainMenu] = GuiModeState(menu.get());
         mWindows.push_back(std::move(menu));
 
@@ -1763,6 +1764,11 @@ namespace MWGui
         return mSettingsWindow && mSettingsWindow->isVisible();
     }
 
+    bool WindowManager::isSaveGameDialogVisible() const
+    {
+        return mMainMenu != nullptr && mMainMenu->isSaveGameDialogVisible();
+    }
+
     bool WindowManager::isInteractiveMessageBoxActive() const
     {
         return mMessageBoxManager && mMessageBoxManager->isInteractiveMessageBox();
@@ -2076,10 +2082,8 @@ namespace MWGui
         updateVisible();
     }
 
-    void WindowManager::write(ESM::ESMWriter& writer, Loading::Listener& progress)
+    void WindowManager::write(ESM::ESMWriter& writer, Loading::Listener& /*progress*/)
     {
-        mMap->write(writer, progress);
-
         mQuickKeysMenu->write(writer);
 
         if (!mSelectedSpell.empty())
@@ -2116,6 +2120,11 @@ namespace MWGui
             marker.load(reader);
             mCustomMarkers.addMarker(marker, false);
         }
+    }
+
+    MWBase::GlobalMapSnapshot WindowManager::makeGlobalMapSnapshot()
+    {
+        return mMap->makeGlobalMapSnapshot();
     }
 
     size_t WindowManager::countSavedGameRecords() const
@@ -2673,11 +2682,6 @@ namespace MWGui
     {
         for (const auto& window : mWindows)
             window->onDeleteCustomData(ptr);
-    }
-
-    void WindowManager::asyncPrepareSaveMap()
-    {
-        mMap->asyncPrepareSaveMap();
     }
 
     void WindowManager::copyNextFrameToLoadingScreen()

@@ -58,6 +58,8 @@ namespace MWGui
 
         bool exit() override;
 
+        bool isSaveGameDialogVisible() const { return mSaveGameDialog != nullptr && mSaveGameDialog->isVisible(); }
+
     private:
         const VFS::Manager* mVFS;
 

@@ -20,6 +20,7 @@
 #include <components/shader/shadermanager.hpp>
 
 #include <components/sceneutil/depth.hpp>
+#include <components/sceneutil/image.hpp>
 #include <components/sceneutil/nodecallback.hpp>
 #include <components/sceneutil/workqueue.hpp>
 
@@ -29,6 +30,7 @@
 #include <components/esm3/loadland.hpp>
 
 #include "../mwbase/environment.hpp"
+#include "../mwbase/windowmanager.hpp"
 
 #include "../mwworld/esmstore.hpp"
 
@@ -100,28 +102,6 @@ namespace
         bool mRendered;
         MWRender::GlobalMap* mParent;
     };
-
-    std::vector<char> writePng(const osg::Image& overlayImage)
-    {
-        std::ostringstream ostream;
-        osgDB::ReaderWriter* readerwriter = osgDB::Registry::instance()->getReaderWriterForExtension("png");
-        if (!readerwriter)
-        {
-            Log(Debug::Error) << "Error: Can't write map overlay: no png readerwriter found";
-            return std::vector<char>();
-        }
-
-        osgDB::ReaderWriter::WriteResult result = readerwriter->writeImage(overlayImage, ostream);
-        if (!result.success())
-        {
-            Log(Debug::Warning) << "Error: Can't write map overlay: " << result.message() << " code "
-                                << result.status();
-            return std::vector<char>();
-        }
-
-        std::string data = ostream.str();
-        return std::vector<char>(data.begin(), data.end());
-    }
 }
 
 namespace MWRender
@@ -230,20 +210,6 @@ namespace MWRender
 
         osg::ref_ptr<osg::Image> mOverlayImage;
         osg::ref_ptr<osg::Texture2D> mOverlayTexture;
-    };
-
-    struct GlobalMap::WritePng final : public SceneUtil::WorkItem
-    {
-        osg::ref_ptr<const osg::Image> mOverlayImage;
-        std::vector<char> mImageData;
-
-        explicit WritePng(osg::ref_ptr<const osg::Image> overlayImage)
-            : SceneUtil::WorkItem(SceneUtil::WorkItemPriority::High)
-            , mOverlayImage(std::move(overlayImage))
-        {
-        }
-
-        void doWork() override { mImageData = writePng(*mOverlayImage); }
     };
 
     GlobalMap::GlobalMap(osg::Group* root, const std::shared_ptr<SceneUtil::WorkQueue>& workQueue)
@@ -451,24 +417,17 @@ namespace MWRender
         requestOverlayTextureUpdate(0, 0, mWidth, mHeight, osg::ref_ptr<osg::Texture2D>(), true, false);
     }
 
-    void GlobalMap::write(ESM::GlobalMap& map)
+    MWBase::GlobalMapSnapshot GlobalMap::makeSnapshot()
     {
         ensureLoaded();
 
-        map.mBounds.mMinX = mMinX;
-        map.mBounds.mMaxX = mMaxX;
-        map.mBounds.mMinY = mMinY;
-        map.mBounds.mMaxY = mMaxY;
-
-        if (mWritePng != nullptr)
-        {
-            mWritePng->waitTillDone();
-            map.mImageData = std::move(mWritePng->mImageData);
-            mWritePng = nullptr;
-            return;
-        }
-
-        map.mImageData = writePng(*mOverlayImage);
+        MWBase::GlobalMapSnapshot snapshot;
+        snapshot.mRecord.mBounds.mMinX = mMinX;
+        snapshot.mRecord.mBounds.mMaxX = mMaxX;
+        snapshot.mRecord.mBounds.mMinY = mMinY;
+        snapshot.mRecord.mBounds.mMaxY = mMaxY;
+        snapshot.mImage = SceneUtil::copyImage(*mOverlayImage);
+        return snapshot;
     }
 
     struct Box
@@ -657,14 +616,5 @@ namespace MWRender
     {
         cam->removeChildren(0, cam->getNumChildren());
         mRoot->removeChild(cam);
-    }
-
-    void GlobalMap::asyncWritePng()
-    {
-        if (mOverlayImage == nullptr)
-            return;
-        // Use deep copy to avoid any sychronization
-        mWritePng = std::make_shared<WritePng>(new osg::Image(*mOverlayImage, osg::CopyOp::DEEP_COPY_ALL));
-        mWorkQueue->addWorkItem(mWritePng);
     }
 }

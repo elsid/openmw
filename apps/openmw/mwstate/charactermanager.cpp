@@ -1,5 +1,6 @@
 #include "charactermanager.hpp"
 
+#include <algorithm>
 #include <cctype>
 #include <filesystem>
 #include <sstream>
@@ -82,6 +83,13 @@ MWState::Character* MWState::CharacterManager::createCharacter(const std::string
     }
 
     return &mCharacters.emplace_front(path, mGame);
+}
+
+MWState::Character* MWState::CharacterManager::findCharacter(const std::filesystem::path& path)
+{
+    const auto it
+        = std::ranges::find_if(mCharacters, [&](const Character& character) { return character.getPath() == path; });
+    return it == mCharacters.end() ? nullptr : &*it;
 }
 
 std::list<MWState::Character>::iterator MWState::CharacterManager::findCharacter(const MWState::Character* character)

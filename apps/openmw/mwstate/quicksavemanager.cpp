@@ -1,38 +1,44 @@
 #include "quicksavemanager.hpp"
 
+#include <algorithm>
+
 MWState::QuickSaveManager::QuickSaveManager(std::string& saveName, unsigned int maxSaves)
     : mSaveName(saveName)
     , mMaxSaves(maxSaves)
-    , mSlotsVisited(0)
-    , mOldestSlotVisited(nullptr)
 {
 }
 
 void MWState::QuickSaveManager::visitSave(const Slot* saveSlot)
 {
     if (mSaveName == saveSlot->mProfile.mDescription)
+        mSlots.push_back(saveSlot);
+}
+
+void MWState::QuickSaveManager::visitPendingSave(std::string_view description, const std::filesystem::path& path)
+{
+    if (mSaveName == description && std::ranges::find(mPendingPaths, path) == mPendingPaths.end())
+        mPendingPaths.push_back(path);
+}
+
+std::optional<std::filesystem::path> MWState::QuickSaveManager::getNextQuickSavePath() const
+{
+    std::size_t savesCount = mPendingPaths.size();
+    const Slot* oldestSlot = nullptr;
+    for (const Slot* slot : mSlots)
     {
-        ++mSlotsVisited;
-        if (isOldestSave(saveSlot))
-            mOldestSlotVisited = saveSlot;
+        // A slot being overwritten is as new as the pending save
+        if (std::ranges::find(mPendingPaths, slot->mPath) != mPendingPaths.end())
+            continue;
+        ++savesCount;
+        if (oldestSlot == nullptr || slot->mTimeStamp <= oldestSlot->mTimeStamp)
+            oldestSlot = slot;
     }
-}
 
-bool MWState::QuickSaveManager::isOldestSave(const Slot* compare) const
-{
-    if (mOldestSlotVisited == nullptr)
-        return true;
-    return (compare->mTimeStamp <= mOldestSlotVisited->mTimeStamp);
-}
+    if (savesCount < mMaxSaves)
+        return std::nullopt;
 
-bool MWState::QuickSaveManager::shouldCreateNewSlot() const
-{
-    return (mSlotsVisited < mMaxSaves);
-}
+    if (oldestSlot != nullptr)
+        return oldestSlot->mPath;
 
-const MWState::Slot* MWState::QuickSaveManager::getNextQuickSaveSlot()
-{
-    if (shouldCreateNewSlot())
-        return nullptr;
-    return mOldestSlotVisited;
+    return mPendingPaths.front();
 }

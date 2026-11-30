@@ -14,6 +14,11 @@
 #include <components/esm3/custommarkerstate.hpp>
 #include <components/misc/constants.hpp>
 
+namespace MWBase
+{
+    struct GlobalMapSnapshot;
+}
+
 namespace MWRender
 {
     class GlobalMap;
@@ -263,10 +268,8 @@ namespace MWGui
         /// Clear all savegame-specific data
         void clear() override;
 
-        void write(ESM::ESMWriter& writer, Loading::Listener& progress);
+        MWBase::GlobalMapSnapshot makeGlobalMapSnapshot();
         void readRecord(ESM::ESMReader& reader, uint32_t type);
-
-        void asyncPrepareSaveMap();
 
         std::string_view getWindowIdForLua() const override { return "Map"; }
 

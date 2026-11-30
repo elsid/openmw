@@ -10,6 +10,10 @@
 #include "context.hpp"
 #include "luamanagerimp.hpp"
 
+#include <format>
+#include <stdexcept>
+#include <type_traits>
+
 namespace MWLua
 {
     namespace
@@ -40,6 +44,21 @@ namespace MWLua
 
             return false;
         }
+
+        MWBase::StateManager::SaveMode getSaveMode(const sol::optional<sol::table>& options)
+        {
+            using SaveMode = MWBase::StateManager::SaveMode;
+
+            if (!options.has_value())
+                return SaveMode::Sync;
+
+            const SaveMode mode = options->get_or("mode", SaveMode::Sync);
+            if (mode != SaveMode::Sync && mode != SaveMode::Async)
+                throw std::runtime_error(
+                    std::format("Invalid save mode: {}", static_cast<std::underlying_type_t<SaveMode>>(mode)));
+
+            return mode;
+        }
     }
 
     sol::table initMenuPackage(const Context& context)
@@ -56,6 +75,13 @@ namespace MWLua
                 }));
 
         api["getState"] = []() -> int { return MWBase::Environment::get().getStateManager()->getState(); };
+
+        api["SAVE_MODE"]
+            = LuaUtil::makeStrictReadOnly(LuaUtil::tableFromPairs<std::string_view, MWBase::StateManager::SaveMode>(lua,
+                {
+                    { "Sync", MWBase::StateManager::SaveMode::Sync },
+                    { "Async", MWBase::StateManager::SaveMode::Async },
+                }));
 
         api["newGame"] = [](const sol::optional<sol::table>& options) {
             MWBase::Environment::get().getStateManager()->requestNewGame(shouldBypass(options));
@@ -86,7 +112,8 @@ namespace MWLua
                 return sol::nullopt;
         };
 
-        api["saveGame"] = [context](std::string_view description, sol::optional<std::string_view> slotName) {
+        api["saveGame"] = [context](std::string_view description, sol::optional<std::string_view> slotName,
+                              sol::optional<sol::table> options) {
             if (!context.mLuaManager->isSynchronizedUpdateRunning())
                 throw std::runtime_error("menu.saveGame can only be used during engine or event handler processing");
             MWBase::StateManager* manager = MWBase::Environment::get().getStateManager();
@@ -94,7 +121,7 @@ namespace MWLua
             const MWState::Slot* slot = nullptr;
             if (slotName)
                 slot = findSlot(character, *slotName);
-            manager->saveGame(description, slot);
+            manager->saveGame(description, slot, getSaveMode(options));
         };
 
         auto getSaves = [](sol::state_view currentState, const MWState::Character& character) {

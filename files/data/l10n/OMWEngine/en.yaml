@@ -28,6 +28,13 @@ LoadingRequiresOldVersionError: |-
 NewGameConfirmation: "Do you want to start a new game and lose the current one?"
 QuitGameConfirmation: "Quit the game?"
 SaveGameDenied: "The game cannot be saved right now."
+GameSaved: "{description} has been saved"
+SaveGameFailed: "Failed to save game ''{description}'': {error}"
+SaveGameMoreFailed: |-
+  {count, plural,
+    one{\n\n{count} more save failed too.}
+    other{\n\n{count} more saves failed too.}
+  }
 SavingInProgress: "Saving..."
 ScreenshotFailed: "Failed to save screenshot"
 ScreenshotMade: "{file} has been saved"

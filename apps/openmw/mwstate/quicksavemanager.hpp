@@ -1,7 +1,11 @@
 #ifndef GAME_STATE_QUICKSAVEMANAGER_H
 #define GAME_STATE_QUICKSAVEMANAGER_H
 
+#include <filesystem>
+#include <optional>
 #include <string>
+#include <string_view>
+#include <vector>
 
 #include "character.hpp"
 
@@ -11,12 +15,8 @@ namespace MWState
     {
         std::string mSaveName;
         unsigned int mMaxSaves;
-        unsigned int mSlotsVisited;
-        const Slot* mOldestSlotVisited;
-
-    private:
-        bool shouldCreateNewSlot() const;
-        bool isOldestSave(const Slot* compare) const;
+        std::vector<const Slot*> mSlots;
+        std::vector<std::filesystem::path> mPendingPaths;
 
     public:
         QuickSaveManager(std::string& saveName, unsigned int maxSaves);
@@ -28,10 +28,12 @@ namespace MWState
         void visitSave(const Slot* saveSlot);
         ///< Visits the given \a slot \a
 
-        const Slot* getNextQuickSaveSlot();
-        ///< Get the slot that the next quicksave should use.
-        ///
-        ///\return Either the oldest quicksave slot visited, or nullptr if a new slot can be made
+        // Visits a save that is still being written, so it is newer than every slot
+        void visitPendingSave(std::string_view description, const std::filesystem::path& path);
+
+        // Returns the file the next quicksave should replace: the oldest quicksave visited, or nothing if a new slot
+        // can be made
+        std::optional<std::filesystem::path> getNextQuickSavePath() const;
     };
 }
 

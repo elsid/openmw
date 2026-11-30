@@ -13,6 +13,8 @@
 
 #include "../mwgui/mode.hpp"
 
+#include <components/esm3/globalmap.hpp>
+#include <components/misc/image.hpp>
 #include <components/sdlutil/events.hpp>
 
 namespace ESM
@@ -98,6 +100,13 @@ namespace SFO
 
 namespace MWBase
 {
+    // The global map record without the image data and a copy of the image, to be encoded on another thread
+    struct GlobalMapSnapshot
+    {
+        ESM::GlobalMap mRecord;
+        Misc::Image mImage;
+    };
+
     /// \brief Interface for widnow manager (implemented in MWGui)
     class WindowManager : public SDLUtil::WindowListener
     {
@@ -139,6 +148,7 @@ namespace MWBase
         virtual bool isConsoleMode() const = 0;
         virtual bool isPostProcessorHudVisible() const = 0;
         virtual bool isSettingsWindowVisible() const = 0;
+        virtual bool isSaveGameDialogVisible() const = 0;
         virtual bool isInteractiveMessageBoxActive() const = 0;
 
         virtual void toggleVisible(MWGui::GuiWindow wnd) = 0;
@@ -319,7 +329,9 @@ namespace MWBase
         /// Clear all savegame-specific data
         virtual void clear() = 0;
 
+        // Writes everything but the global map
         virtual void write(ESM::ESMWriter& writer, Loading::Listener& progress) = 0;
+        virtual GlobalMapSnapshot makeGlobalMapSnapshot() = 0;
         virtual void readRecord(ESM::ESMReader& reader, uint32_t type) = 0;
         virtual size_t countSavedGameRecords() const = 0;
 
@@ -386,8 +398,6 @@ namespace MWBase
 
         virtual void onDeleteCustomData(const MWWorld::Ptr& ptr) = 0;
         virtual void forceLootMode(const MWWorld::Ptr& ptr) = 0;
-
-        virtual void asyncPrepareSaveMap() = 0;
 
         /// Use the next drawn frame as the background of the in-game loading screen that follows it
         virtual void copyNextFrameToLoadingScreen() = 0;

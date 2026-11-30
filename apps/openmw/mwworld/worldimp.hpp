@@ -30,6 +30,11 @@ namespace osg
     class Group;
 }
 
+namespace Misc
+{
+    struct Image;
+}
+
 namespace osgViewer
 {
     class Viewer;
@@ -529,7 +534,7 @@ namespace MWWorld
         void reattachPlayerCamera() override;
 
         /// \todo this does not belong here
-        std::vector<char> screenshot(int w, int h) override;
+        Misc::Image screenshot(int w, int h) override;
 
         /// Find center of exterior cell above land surface
         /// \return false if exterior with given name not exists, true otherwise

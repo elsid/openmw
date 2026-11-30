@@ -33,6 +33,9 @@ namespace MWState
         Character* getCurrentCharacter();
         ///< @note May return null
 
+        // Returns null if there is no character with the directory
+        Character* findCharacter(const std::filesystem::path& path);
+
         void deleteSlot(const MWState::Slot* slot, const Character*& character);
 
         Character* createCharacter(const std::string& name);

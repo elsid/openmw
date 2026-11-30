@@ -34,6 +34,7 @@ namespace osg
 namespace Misc
 {
     class FrameStats;
+    struct Image;
 }
 
 namespace Loading
@@ -446,8 +447,8 @@ namespace MWBase
         virtual void reattachPlayerCamera() = 0;
 
         /// \todo this does not belong here
-        /// Take a screenshot of w*h, not including the GUI, encoded as JPEG. Empty on failure.
-        virtual std::vector<char> screenshot(int w, int h) = 0;
+        // Takes a screenshot of w*h, not including the GUI
+        virtual Misc::Image screenshot(int w, int h) = 0;
 
         /// Find default position inside exterior cell specified by name
         /// \return empty RefId if exterior with given name not exists, the cell's RefId otherwise

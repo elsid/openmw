@@ -29,6 +29,7 @@
 
 #include <components/misc/constants.hpp>
 #include <components/misc/convert.hpp>
+#include <components/misc/image.hpp>
 #include <components/misc/mathutil.hpp>
 #include <components/misc/pathhelpers.hpp>
 #include <components/misc/resourcehelpers.hpp>
@@ -2342,7 +2343,7 @@ namespace MWWorld
         return mRendering->getAnimation(ptr);
     }
 
-    std::vector<char> World::screenshot(int w, int h)
+    Misc::Image World::screenshot(int w, int h)
     {
         return mRendering->screenshot(w, h);
     }
