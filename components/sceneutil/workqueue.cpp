@@ -2,6 +2,7 @@
 
 #include <components/debug/debuglog.hpp>
 
+#include <format>
 #include <numeric>
 #include <stdexcept>
 
@@ -64,6 +65,9 @@ namespace SceneUtil
 
     void WorkQueue::start(std::size_t workerThreads)
     {
+        if (workerThreads < 1)
+            throw std::invalid_argument(
+                std::format("Invalid number of work queue threads: {}, expected at least 1", workerThreads));
         {
             const std::lock_guard lock(mMutex);
             mIsReleased = false;

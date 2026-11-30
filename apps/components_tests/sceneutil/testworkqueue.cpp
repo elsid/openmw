@@ -211,5 +211,10 @@ namespace SceneUtil
                              std::make_shared<WorkItem>(WorkItemPriority::Normal, WorkItemOnStop::Run), dependencies),
                 std::invalid_argument);
         }
+
+        TEST(SceneUtilWorkQueueTest, constructorShouldThrowWithoutWorkerThreads)
+        {
+            EXPECT_THROW(WorkQueue(0), std::invalid_argument);
+        }
     }
 }
