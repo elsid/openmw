@@ -6,6 +6,7 @@
 #include <deque>
 #include <memory>
 #include <mutex>
+#include <span>
 #include <thread>
 #include <vector>
 
@@ -27,6 +28,8 @@ namespace SceneUtil
         // WorkQueue::stop waits until the item is done
         Run,
     };
+
+    class WorkQueue;
 
     class WorkItem
     {
@@ -59,11 +62,21 @@ namespace SceneUtil
         virtual void abort() {}
 
     private:
+        friend class WorkQueue;
+
         const WorkItemPriority mPriority;
         const WorkItemOnStop mOnStop;
         std::atomic_bool mDone{ false };
         std::mutex mMutex;
         std::condition_variable mCondition;
+        // The items to add to their queues once this one is done, guarded by mMutex
+        std::vector<std::shared_ptr<WorkItem>> mDependents;
+        // Set when the item is added with dependencies
+        std::atomic_size_t mRemainingDependencies{ 0 };
+        WorkQueue* mQueue = nullptr;
+
+        // Returns false if this item is done, so the dependent doesn't need to wait for it
+        bool addDependent(const std::shared_ptr<WorkItem>& dependent);
     };
 
     class WorkThread;
@@ -85,6 +98,10 @@ namespace SceneUtil
         /// @par The work item's waitTillDone() method may be used by the caller to wait until the work is complete.
         void addWorkItem(std::shared_ptr<WorkItem> item);
 
+        // Adds the item to the queue once all the dependencies are done, so it never waits for them in a work thread.
+        // An item to run on stop can depend only on the ones to run on stop, as stop drops the others.
+        void addWorkItemAfter(std::shared_ptr<WorkItem> item, std::span<const std::shared_ptr<WorkItem>> dependencies);
+
         /// Get the next work item from the front of the queue. If the queue is empty, waits until a new item is added.
         /// If the workqueue is in the process of being destroyed, may return nullptr.
         /// @par Used internally by the WorkThread.
@@ -95,6 +112,8 @@ namespace SceneUtil
         size_t getNumActiveThreads() const;
 
     private:
+        friend class WorkItem;
+
         bool mIsReleased;
         std::deque<std::shared_ptr<WorkItem>> mQueue;
 
@@ -102,6 +121,8 @@ namespace SceneUtil
         std::condition_variable mCondition;
 
         std::vector<std::unique_ptr<WorkThread>> mThreads;
+
+        void push(std::shared_ptr<WorkItem> item);
     };
 
     /// Internally used by WorkQueue.

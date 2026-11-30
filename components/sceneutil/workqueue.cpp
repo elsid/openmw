@@ -3,6 +3,7 @@
 #include <components/debug/debuglog.hpp>
 
 #include <numeric>
+#include <stdexcept>
 
 namespace SceneUtil
 {
@@ -21,11 +22,28 @@ namespace SceneUtil
 
     void WorkItem::signalDone()
     {
+        std::vector<std::shared_ptr<WorkItem>> dependents;
         {
             std::unique_lock<std::mutex> lock(mMutex);
             mDone = true;
+            dependents = std::move(mDependents);
         }
         mCondition.notify_all();
+        for (std::shared_ptr<WorkItem>& dependent : dependents)
+            if (--dependent->mRemainingDependencies == 0)
+            {
+                WorkQueue& queue = *dependent->mQueue;
+                queue.push(std::move(dependent));
+            }
+    }
+
+    bool WorkItem::addDependent(const std::shared_ptr<WorkItem>& dependent)
+    {
+        const std::lock_guard lock(mMutex);
+        if (mDone)
+            return false;
+        mDependents.push_back(dependent);
+        return true;
     }
 
     bool WorkItem::isDone() const
@@ -76,6 +94,41 @@ namespace SceneUtil
             return;
         }
 
+        push(std::move(item));
+    }
+
+    void WorkQueue::addWorkItemAfter(
+        std::shared_ptr<WorkItem> item, std::span<const std::shared_ptr<WorkItem>> dependencies)
+    {
+        if (item->isDone())
+        {
+            Log(Debug::Error) << "Error: trying to add a work item that is already completed";
+            return;
+        }
+
+        if (item->getOnStop() == WorkItemOnStop::Run)
+            for (const std::shared_ptr<WorkItem>& dependency : dependencies)
+                if (dependency->getOnStop() != WorkItemOnStop::Run)
+                    throw std::invalid_argument("A work item to run on stop can't depend on one to drop");
+
+        if (dependencies.empty())
+        {
+            push(std::move(item));
+            return;
+        }
+
+        item->mQueue = this;
+        // One more than the dependencies, so the item is not pushed before it is added to all of them
+        item->mRemainingDependencies = dependencies.size() + 1;
+        for (const std::shared_ptr<WorkItem>& dependency : dependencies)
+            if (!dependency->addDependent(item))
+                --item->mRemainingDependencies;
+        if (--item->mRemainingDependencies == 0)
+            push(std::move(item));
+    }
+
+    void WorkQueue::push(std::shared_ptr<WorkItem> item)
+    {
         std::unique_lock<std::mutex> lock(mMutex);
         if (item->getPriority() == WorkItemPriority::High)
             mQueue.push_front(std::move(item));

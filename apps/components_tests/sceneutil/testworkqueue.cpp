@@ -3,8 +3,10 @@
 #include <gtest/gtest.h>
 
 #include <chrono>
+#include <cstddef>
 #include <future>
 #include <memory>
+#include <stdexcept>
 #include <thread>
 #include <vector>
 
@@ -31,8 +33,9 @@ namespace SceneUtil
             std::vector<int>& mRecord;
             int mValue;
 
-            RecordingWorkItem(std::vector<int>& record, int value, WorkItemPriority priority = WorkItemPriority::Normal)
-                : WorkItem(priority)
+            RecordingWorkItem(std::vector<int>& record, int value, WorkItemPriority priority = WorkItemPriority::Normal,
+                WorkItemOnStop onStop = WorkItemOnStop::Drop)
+                : WorkItem(priority, onStop)
                 , mRecord(record)
                 , mValue(value)
             {
@@ -116,6 +119,97 @@ namespace SceneUtil
             EXPECT_TRUE(droppedOnStop);
             EXPECT_FALSE(normal->isDone());
             EXPECT_FALSE(high->isDone());
+        }
+
+        TEST(SceneUtilWorkQueueTest, itemShouldBeDoneAfterItsDependencies)
+        {
+            std::vector<int> record;
+            WorkQueue queue(1);
+            const auto blocking = startBlockingWorkItem(queue);
+            const auto first = std::make_shared<RecordingWorkItem>(record, 1);
+            const auto second = std::make_shared<RecordingWorkItem>(record, 2);
+            const auto dependent = std::make_shared<RecordingWorkItem>(record, 3);
+            queue.addWorkItem(first);
+            queue.addWorkItem(second);
+            const std::shared_ptr<WorkItem> dependencies[] = { first, second };
+            queue.addWorkItemAfter(dependent, dependencies);
+
+            blocking->mRelease.set_value();
+            dependent->waitTillDone();
+
+            EXPECT_EQ(record, (std::vector<int>{ 1, 2, 3 }));
+        }
+
+        TEST(SceneUtilWorkQueueTest, highPriorityItemShouldNotWaitForDependenciesQueuedAfterIt)
+        {
+            std::vector<int> record;
+            WorkQueue queue(1);
+            const auto blocking = startBlockingWorkItem(queue);
+            const auto dependency = std::make_shared<RecordingWorkItem>(record, 1);
+            const auto dependent = std::make_shared<RecordingWorkItem>(record, 2, WorkItemPriority::High);
+            queue.addWorkItem(dependency);
+            const std::shared_ptr<WorkItem> dependencies[] = { dependency };
+            queue.addWorkItemAfter(dependent, dependencies);
+
+            EXPECT_EQ(queue.getNumItems(), std::size_t{ 1 });
+
+            blocking->mRelease.set_value();
+            dependent->waitTillDone();
+
+            EXPECT_EQ(record, (std::vector<int>{ 1, 2 }));
+        }
+
+        TEST(SceneUtilWorkQueueTest, itemWithDoneDependenciesShouldBeAddedImmediately)
+        {
+            std::vector<int> record;
+            WorkQueue queue(1);
+            const auto dependency = std::make_shared<RecordingWorkItem>(record, 1);
+            queue.addWorkItem(dependency);
+            dependency->waitTillDone();
+            const auto blocking = startBlockingWorkItem(queue);
+            const auto dependent = std::make_shared<RecordingWorkItem>(record, 2);
+            const std::shared_ptr<WorkItem> dependencies[] = { dependency };
+
+            queue.addWorkItemAfter(dependent, dependencies);
+
+            EXPECT_EQ(queue.getNumItems(), std::size_t{ 1 });
+            blocking->mRelease.set_value();
+        }
+
+        TEST(SceneUtilWorkQueueTest, stopShouldRunItemsWaitingForDependencies)
+        {
+            std::vector<int> record;
+            WorkQueue queue(1);
+            const auto blocking = startBlockingWorkItem(queue);
+            const auto dependency
+                = std::make_shared<RecordingWorkItem>(record, 1, WorkItemPriority::Normal, WorkItemOnStop::Run);
+            const auto dependent
+                = std::make_shared<RecordingWorkItem>(record, 2, WorkItemPriority::Normal, WorkItemOnStop::Run);
+            const auto dropped = std::make_shared<WorkItem>();
+            queue.addWorkItem(dependency);
+            const std::shared_ptr<WorkItem> dependencies[] = { dependency };
+            queue.addWorkItemAfter(dependent, dependencies);
+            queue.addWorkItem(dropped);
+
+            std::thread stopping([&] { queue.stop(); });
+            // Only the dependency is left in the queue once stop has dropped the item to drop
+            const bool stopped = waitUntil([&] { return queue.getNumItems() == 1; });
+            blocking->mRelease.set_value();
+            stopping.join();
+
+            EXPECT_TRUE(stopped);
+            EXPECT_TRUE(dependent->isDone());
+            EXPECT_EQ(record, (std::vector<int>{ 1, 2 }));
+        }
+
+        TEST(SceneUtilWorkQueueTest, itemToRunOnStopShouldNotDependOnItemToDrop)
+        {
+            WorkQueue queue(1);
+            const std::shared_ptr<WorkItem> dependencies[] = { std::make_shared<WorkItem>() };
+
+            EXPECT_THROW(queue.addWorkItemAfter(
+                             std::make_shared<WorkItem>(WorkItemPriority::Normal, WorkItemOnStop::Run), dependencies),
+                std::invalid_argument);
         }
     }
 }
