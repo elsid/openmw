@@ -5,7 +5,9 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <sstream>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
 namespace SceneUtil
@@ -71,6 +73,26 @@ namespace SceneUtil
             EXPECT_EQ(view->t(), 1);
             EXPECT_EQ(view->getPixelFormat(), static_cast<GLenum>(GL_RGBA));
             EXPECT_EQ(view->data(), image.mData.data());
+        }
+
+        TEST(SceneUtilImageTest, encodeImageShouldWriteImageInFormatOfExtension)
+        {
+            const osg::ref_ptr<osg::Image> image = new osg::Image;
+            image->allocateImage(1, 1, 1, GL_RGB, GL_UNSIGNED_BYTE);
+            std::ostringstream stream;
+
+            encodeImage(*image, "png", stream);
+
+            EXPECT_EQ(stream.str().substr(0, 8), std::string("\x89PNG\r\n\x1a\n"));
+        }
+
+        TEST(SceneUtilImageTest, encodeImageShouldThrowForUnknownExtension)
+        {
+            const osg::ref_ptr<osg::Image> image = new osg::Image;
+            image->allocateImage(1, 1, 1, GL_RGB, GL_UNSIGNED_BYTE);
+            std::ostringstream stream;
+
+            EXPECT_THROW(encodeImage(*image, "not_an_image_format", stream), std::runtime_error);
         }
     }
 }

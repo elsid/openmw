@@ -1,11 +1,14 @@
 #include "image.hpp"
 
 #include <osg/Image>
+#include <osgDB/ReaderWriter>
+#include <osgDB/Registry>
 
 #include <cstddef>
 #include <cstring>
 #include <format>
 #include <stdexcept>
+#include <string>
 #include <type_traits>
 
 namespace SceneUtil
@@ -78,5 +81,19 @@ namespace SceneUtil
             static_cast<GLint>(pixelFormat), pixelFormat, GL_UNSIGNED_BYTE, image.mData.data(), osg::Image::NO_DELETE,
             /*packing=*/1);
         return result;
+    }
+
+    void encodeImage(const osg::Image& image, std::string_view extension, std::ostream& stream)
+    {
+        osgDB::ReaderWriter* const readerWriter
+            = osgDB::Registry::instance()->getReaderWriterForExtension(std::string(extension));
+        if (readerWriter == nullptr)
+            throw std::runtime_error(std::format("No {} image writer found", extension));
+
+        const osgDB::ReaderWriter::WriteResult result = readerWriter->writeImage(image, stream);
+        if (!result.success())
+            throw std::runtime_error(std::format("Failed to encode an image as {}: {} (status {})", extension,
+                result.message(),
+                static_cast<std::underlying_type_t<osgDB::ReaderWriter::WriteResult::WriteStatus>>(result.status())));
     }
 }

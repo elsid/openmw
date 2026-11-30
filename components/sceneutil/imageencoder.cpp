@@ -5,9 +5,8 @@
 #include <components/debug/debuglog.hpp>
 
 #include <osg/Image>
-#include <osgDB/ReaderWriter>
-#include <osgDB/Registry>
 
+#include <exception>
 #include <sstream>
 
 namespace SceneUtil
@@ -26,23 +25,18 @@ namespace SceneUtil
         if (image.mData.empty())
             return;
 
-        osgDB::ReaderWriter* readerwriter = osgDB::Registry::instance()->getReaderWriterForExtension(mExtension);
-        if (!readerwriter)
+        std::ostringstream stream;
+        try
         {
-            Log(Debug::Error) << "Error: Can't encode an image: no " << mExtension << " readerwriter found";
+            encodeImage(*makeImageView(image), mExtension, stream);
+        }
+        catch (const std::exception& e)
+        {
+            Log(Debug::Error) << "Failed to encode an image: " << e.what();
             return;
         }
 
-        std::ostringstream ostream;
-        osgDB::ReaderWriter::WriteResult result = readerwriter->writeImage(*makeImageView(image), ostream);
-        if (!result.success())
-        {
-            Log(Debug::Error) << "Error: Can't encode an image as " << mExtension << ": " << result.message()
-                              << " code " << result.status();
-            return;
-        }
-
-        const std::string_view data = ostream.view();
+        const std::string_view data = stream.view();
         mData.assign(data.begin(), data.end());
     }
 }

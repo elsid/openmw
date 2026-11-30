@@ -2,12 +2,11 @@
 
 #include <components/debug/debuglog.hpp>
 #include <components/files/conversion.hpp>
+#include <components/sceneutil/image.hpp>
 #include <components/sceneutil/workqueue.hpp>
 
 #include <osg/Image>
 #include <osg/ref_ptr>
-#include <osgDB/ReaderWriter>
-#include <osgDB/Registry>
 
 #include <atomic>
 #include <cassert>
@@ -84,19 +83,7 @@ namespace SceneUtil
         std::ofstream outStream;
         outStream.open(lastFilePath, std::ios::binary);
 
-        osgDB::ReaderWriter* readerwriter = osgDB::Registry::instance()->getReaderWriterForExtension(screenshotFormat);
-        if (!readerwriter)
-        {
-            Log(Debug::Error) << "Error: Can't write screenshot, no '" << screenshotFormat << "' readerwriter found";
-            return std::string();
-        }
-
-        osgDB::ReaderWriter::WriteResult result = readerwriter->writeImage(image, outStream);
-        if (!result.success())
-        {
-            Log(Debug::Error) << "Error: Can't write screenshot: " << result.message() << " code " << result.status();
-            return std::string();
-        }
+        encodeImage(image, screenshotFormat, outStream);
 
         return lastFileName;
     }
