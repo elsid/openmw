@@ -58,8 +58,9 @@ namespace SceneUtil
     {
         {
             std::unique_lock<std::mutex> lock(mMutex);
-            while (!mQueue.empty())
-                mQueue.pop_back();
+            // The threads run the other items before they exit
+            std::erase_if(
+                mQueue, [](const std::shared_ptr<WorkItem>& item) { return item->getOnStop() != WorkItemOnStop::Run; });
             mIsReleased = true;
             mCondition.notify_all();
         }

@@ -20,17 +20,29 @@ namespace SceneUtil
         High,
     };
 
+    enum class WorkItemOnStop
+    {
+        // WorkQueue::stop drops the item if it is not started
+        Drop,
+        // WorkQueue::stop waits until the item is done
+        Run,
+    };
+
     class WorkItem
     {
     public:
-        explicit WorkItem(WorkItemPriority priority = WorkItemPriority::Normal)
+        explicit WorkItem(
+            WorkItemPriority priority = WorkItemPriority::Normal, WorkItemOnStop onStop = WorkItemOnStop::Drop)
             : mPriority(priority)
+            , mOnStop(onStop)
         {
         }
 
         virtual ~WorkItem() = default;
 
         WorkItemPriority getPriority() const { return mPriority; }
+
+        WorkItemOnStop getOnStop() const { return mOnStop; }
 
         /// Override in a derived WorkItem to perform actual work.
         virtual void doWork() {}
@@ -48,6 +60,7 @@ namespace SceneUtil
 
     private:
         const WorkItemPriority mPriority;
+        const WorkItemOnStop mOnStop;
         std::atomic_bool mDone{ false };
         std::mutex mMutex;
         std::condition_variable mCondition;
