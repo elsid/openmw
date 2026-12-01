@@ -81,8 +81,10 @@ namespace SceneUtil
         {
             std::unique_lock<std::mutex> lock(mMutex);
             // The threads run the other items before they exit
-            std::erase_if(
-                mQueue, [](const std::shared_ptr<WorkItem>& item) { return item->getOnStop() != WorkItemOnStop::Run; });
+            const auto isToDrop
+                = [](const std::shared_ptr<WorkItem>& item) { return item->getOnStop() == WorkItemOnStop::Drop; };
+            std::erase_if(mHighPriorityItems, isToDrop);
+            std::erase_if(mNormalPriorityItems, isToDrop);
             mIsReleased = true;
             mCondition.notify_all();
         }
@@ -135,32 +137,32 @@ namespace SceneUtil
     {
         std::unique_lock<std::mutex> lock(mMutex);
         if (item->getPriority() == WorkItemPriority::High)
-            mQueue.push_front(std::move(item));
+            mHighPriorityItems.push_back(std::move(item));
         else
-            mQueue.push_back(std::move(item));
+            mNormalPriorityItems.push_back(std::move(item));
         mCondition.notify_one();
     }
 
     std::shared_ptr<WorkItem> WorkQueue::removeWorkItem()
     {
         std::unique_lock<std::mutex> lock(mMutex);
-        while (mQueue.empty() && !mIsReleased)
+        while (mHighPriorityItems.empty() && mNormalPriorityItems.empty() && !mIsReleased)
         {
             mCondition.wait(lock);
         }
-        if (!mQueue.empty())
-        {
-            std::shared_ptr<WorkItem> item = std::move(mQueue.front());
-            mQueue.pop_front();
-            return item;
-        }
-        return nullptr;
+        std::deque<std::shared_ptr<WorkItem>>& items
+            = mHighPriorityItems.empty() ? mNormalPriorityItems : mHighPriorityItems;
+        if (items.empty())
+            return nullptr;
+        std::shared_ptr<WorkItem> item = std::move(items.front());
+        items.pop_front();
+        return item;
     }
 
     size_t WorkQueue::getNumItems() const
     {
         std::unique_lock<std::mutex> lock(mMutex);
-        return mQueue.size();
+        return mHighPriorityItems.size() + mNormalPriorityItems.size();
     }
 
     size_t WorkQueue::getNumActiveThreads() const

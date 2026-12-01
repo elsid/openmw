@@ -83,6 +83,26 @@ namespace SceneUtil
             EXPECT_EQ(record, (std::vector<int>{ 2, 1 }));
         }
 
+        TEST(SceneUtilWorkQueueTest, itemsWithSamePriorityShouldBeDoneInOrderTheyAreAdded)
+        {
+            std::vector<int> record;
+            WorkQueue queue(1);
+            const auto blocking = startBlockingWorkItem(queue);
+            const auto normal1 = std::make_shared<RecordingWorkItem>(record, 1);
+            const auto high1 = std::make_shared<RecordingWorkItem>(record, 2, WorkItemPriority::High);
+            const auto normal2 = std::make_shared<RecordingWorkItem>(record, 3);
+            const auto high2 = std::make_shared<RecordingWorkItem>(record, 4, WorkItemPriority::High);
+            queue.addWorkItem(normal1);
+            queue.addWorkItem(high1);
+            queue.addWorkItem(normal2);
+            queue.addWorkItem(high2);
+
+            blocking->mRelease.set_value();
+            normal2->waitTillDone();
+
+            EXPECT_EQ(record, (std::vector<int>{ 2, 4, 1, 3 }));
+        }
+
         TEST(SceneUtilWorkQueueTest, stopShouldDropOrRunItemsAccordingToTheirOnStop)
         {
             WorkQueue queue(1);

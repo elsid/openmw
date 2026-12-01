@@ -13,11 +13,12 @@
 namespace SceneUtil
 {
 
+    // Items with the same priority are taken from the queue in the order they are added
     enum class WorkItemPriority
     {
-        // The item is added to the back of the queue
+        // The item is taken after all the queued high priority items
         Normal,
-        // The item is added to the front of the queue
+        // The item is taken before all the queued normal priority items
         High,
     };
 
@@ -82,7 +83,7 @@ namespace SceneUtil
     class WorkThread;
 
     /// @brief A work queue that users can push work items onto, to be completed by one or more background threads.
-    /// @note Work items will be processed in the order that they were given in, however
+    /// @note Work items with the same priority will be processed in the order that they were given in, however
     /// if multiple work threads are involved then it is possible for a later item to complete before earlier items.
     class WorkQueue
     {
@@ -94,7 +95,7 @@ namespace SceneUtil
 
         void stop();
 
-        /// Add a new work item to the queue, to the front or the back depending on its priority.
+        /// Add a new work item to the queue, after the queued items with the same or a higher priority.
         /// @par The work item's waitTillDone() method may be used by the caller to wait until the work is complete.
         void addWorkItem(std::shared_ptr<WorkItem> item);
 
@@ -102,7 +103,8 @@ namespace SceneUtil
         // An item to run on stop can depend only on the ones to run on stop, as stop drops the others.
         void addWorkItemAfter(std::shared_ptr<WorkItem> item, std::span<const std::shared_ptr<WorkItem>> dependencies);
 
-        /// Get the next work item from the front of the queue. If the queue is empty, waits until a new item is added.
+        /// Get the next work item from the queue, a high priority one first. If the queue is empty, waits until a
+        /// new item is added.
         /// If the workqueue is in the process of being destroyed, may return nullptr.
         /// @par Used internally by the WorkThread.
         std::shared_ptr<WorkItem> removeWorkItem();
@@ -115,7 +117,8 @@ namespace SceneUtil
         friend class WorkItem;
 
         bool mIsReleased;
-        std::deque<std::shared_ptr<WorkItem>> mQueue;
+        std::deque<std::shared_ptr<WorkItem>> mHighPriorityItems;
+        std::deque<std::shared_ptr<WorkItem>> mNormalPriorityItems;
 
         mutable std::mutex mMutex;
         std::condition_variable mCondition;
